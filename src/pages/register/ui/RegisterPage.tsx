@@ -1,14 +1,18 @@
-import { supabase } from "@/src/api/supabase";
+import { useRegister } from "@/features/auth/model/useRegister";
+import { Button } from "@/shared/ui/Button";
+import { Input } from "@/shared/ui/Input";
 import { useForm } from "@tanstack/react-form";
-import { Link } from "expo-router";
+import { router } from "expo-router";
+import LottieView from "lottie-react-native";
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-export default function RegistroScreen() {
+export const RegisterPage= () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
-    const [loading, setLoading] = useState(false);
+    const [success,  setSuccess]  = useState(false);
+    const register = useRegister();
 
     const form = useForm({
         defaultValues: {
@@ -16,7 +20,7 @@ export default function RegistroScreen() {
             password: '',
             confirmPassword: '',
         },
-    });
+    })
 
     const handleRegister = async () => {
         if (!email || !password || !confirmPassword) {
@@ -28,40 +32,43 @@ export default function RegistroScreen() {
             Alert.alert('Error', 'Las contraseñas no coinciden.');
             return;
         }
-
-        setLoading(true);
-
-        const { error } = await supabase.auth.signUp({
-            email: email.trim(),
-            password,
-        });
-
-        setLoading(false);
-
-        if (error) {
-            Alert.alert('Error al registrar', error.message);
-            return;
+        try {
+            await register.mutateAsync({ email, password });
+            setSuccess(true);
+        } catch (err: any) {
+            Alert.alert("Error al registrarse", err.message);
+            console.error("Registro fallido:", err);
         }
+    };
 
-        setEmail('');
-        setPassword('');
-        setConfirmPassword('');
-
-        form.reset();
-
-        Alert.alert(
-            'Registro exitoso',
-            'Revisa tu correo electrónico para confirmar tu cuenta.'
-        )
-
+    if (success) {
+        return (
+            <View style={styles.successContainer}>
+                <LottieView
+                    source={require("../../../../assets/images/Mail BoxLetter Box.json")}
+                    loop={false}
+                    autoPlay
+                    style={styles.successAnimation}
+                />
+                <Text style={styles.successTitle}>¡Revisa tu email!</Text>
+                <Text style={styles.successText}>
+                    Te enviamos un link de confirmación a{" "}
+                <Text style={{ fontWeight:"700" }}>{email}</Text>.
+                    {"  "}Confirma tu cuenta para poder iniciar sesión.
+                </Text>
+                <TouchableOpacity onPress={() => router.back()}>
+                    <Text style={styles.link}>← Volver al login</Text>
+                </TouchableOpacity>
+            </View>
+        );
     }
 
     return (
         <KeyboardAvoidingView style={{ flex : 1 }} behavior={Platform.OS === 'ios' ? 'padding' : "height"}>
-            <View style={styles.contenedor}>
+            <ScrollView contentContainerStyle={styles.contenedor} keyboardShouldPersistTaps="handled">
                 <View style={styles.header}>
                     <Image
-                        source={require('../../assets/images/logo.png')}
+                        source={require('../../../../assets/images/logo.png')}
                         style={styles.logo}
                         resizeMode="contain"
                     />
@@ -70,7 +77,6 @@ export default function RegistroScreen() {
                 </View>
 
                 <View style={styles.form}>
-                    <Text style={styles.label}>Correo Electrónico</Text>
                     <form.Field
                         name="email"
                         validators={{
@@ -84,8 +90,8 @@ export default function RegistroScreen() {
                     >
                         {(field) => (
                             <>
-                                <TextInput
-                                    style={styles.text}
+                                <Input
+                                    label="Correo Electrónico"
                                     placeholder="Ingresa tu correo"
                                     value={field.state.value}
                                     onChangeText={(text) => {
@@ -93,18 +99,19 @@ export default function RegistroScreen() {
                                         setEmail(text);
                                     }}
                                     keyboardType="email-address"
-                                    autoCapitalize="none"
+                                    error={field.state.meta.errors[0]?.toString()}
                                 />
                             </>
                         )}
                     </form.Field>
-                    <Text style={styles.label}>Contraseña</Text>
+
                     <form.Field
                         name="password"
                         validators={{
                             onChange: ({ value }) => {
-                                if ( value.length < 12) {
-                                    return "Debe tener mínimo 12 caracteres";
+                                const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>_+\-*/\[\]]).{12,}$/;
+                                if (!passwordRegex.test(value)) {
+                                    return "Debe incluir al menos una mayúscula y un carácter especial";
                                 }
                                 return undefined;
                             },
@@ -112,8 +119,8 @@ export default function RegistroScreen() {
                     >
                         {(field) => (
                             <>
-                                <TextInput
-                                    style={styles.text}
+                                <Input
+                                    label="Contraseña"
                                     placeholder="Ingresa tu contraseña"
                                     value={field.state.value}
                                     onChangeText={(text) => {
@@ -121,16 +128,11 @@ export default function RegistroScreen() {
                                         setPassword(text);
                                     }}
                                     secureTextEntry
+                                    error={field.state.meta.errors[0]?.toString()}
                                 />
-                                {
-                                    field.state.meta.errors.length > 0 && (
-                                        <Text style={styles.error}>{field.state.meta.errors[0]}</Text>
-                                    )
-                                }
                             </>
                         )}
                     </form.Field>
-                    <Text style={styles.label}>Confirmar contraseña</Text>
                     <form.Field
                         name="confirmPassword"
                         validators={{
@@ -138,11 +140,12 @@ export default function RegistroScreen() {
                                 if (!value) {
                                     return "Confirma tu contraseña";
                                 }
-                                if ( value.length < 12) {
-                                    return "Debe tener mínimo 12 caracteres";
-                                }
                                 if (value !== password) {
                                     return "Las contraseñas no coinciden";
+                                }
+                                const passwordRegex = /^(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>_+\-*/\[\]]).{12,}$/;
+                                if (!passwordRegex.test(value)) {
+                                    return "Debe incluir al menos una mayúscula y un carácter especial";
                                 }
                                 return undefined;
                             }
@@ -150,8 +153,8 @@ export default function RegistroScreen() {
                     >
                         {(field) => (
                             <>
-                                <TextInput
-                                    style={styles.text}
+                                <Input
+                                    label="Confirmar Contraseña"
                                     placeholder="Confirma tu contraseña"
                                     value={field.state.value}
                                     onChangeText={(text) => {
@@ -159,39 +162,24 @@ export default function RegistroScreen() {
                                         setConfirmPassword(text);
                                     }}
                                     secureTextEntry
+                                    error={field.state.meta.errors[0]?.toString()}
                                 />
-                                {
-                                    field.state.meta.errors.length > 0 && (
-                                        <Text style={styles.error}>{field.state.meta.errors[0]}</Text>
-                                    )
-                                }
                             </>
                         )}
                     </form.Field>
-                    <TouchableOpacity
-                        style={[styles.btn, loading && styles.buttonDisabled]}
+                    <Button
+                        label="Crear Cuenta"
                         onPress={handleRegister}
-                        disabled={loading}
-                    >
-                        {
-                            loading
-                                ? <ActivityIndicator color="#fff" />
-                                : <Text style={styles.btnText}>Registrarse</Text>
-                        }
-                    </TouchableOpacity>
+                        isLoading={register.isPending}
+                    />
                 </View>
                 <View style={styles.footer}>
-                    <Text style={styles.footerText}>
-                        ¿Ya tienes una cuenta?
-                    </Text>
-
-                    <Link href="/(auth)/login" asChild>
-                        <TouchableOpacity>
+                    <Text style={styles.footerText}>¿Ya tienes una cuenta? </Text>
+                        <TouchableOpacity onPress={() => router.back()} style={{ alignItems: "center"}}>
                             <Text style={styles.link}> Inicia sesión</Text>
                         </TouchableOpacity>
-                    </Link>
                 </View>
-            </View>
+            </ScrollView>
         </KeyboardAvoidingView>
     )
 
@@ -204,13 +192,13 @@ const styles = StyleSheet.create({
     logo: { width: 150, height: 80, marginBottom: 10 },
     headerT: { fontSize: 20, fontWeight: '800', color: "#001F3F" },
     headerS: { fontSize: 14, color: "#80b5d3", fontWeight: '600', marginTop: 2, textAlign: 'center' },
-    text: { width: '100%', borderWidth: 1, borderColor: "#3c8dbc", borderRadius: 10, padding: 15, backgroundColor: "#ffffff", marginVertical: 8, color: "#000000" },
-    btn: { backgroundColor: "#3c8dbc", padding: 15, borderRadius: 10, alignItems: 'center', marginTop: 10 },
-    btnText: { color: "#ffffff", fontWeight: 'bold' },
-    buttonDisabled: { opacity: 0.7 },
     footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 30 },
     footerText: { fontSize: 14, color: '#666666' },
     link: { fontSize: 14, color: '#007AFF', fontWeight: '600' },
-    label: { fontSize: 13, fontWeight: '600', color: '#4A4A4A', marginBottom: 8 },
-    error: { color: "red", fontSize: 12, marginTop: -5}
+    error: { color: "red", fontSize: 12, marginTop: -5},
+    successContainer: { flex: 1, padding: 20, justifyContent: "center", alignItems: "center", backgroundColor: "#ffffff"},
+    successIcon: { fontSize: 72, marginBottom: 20 },
+    successTitle: { fontSize: 20, fontWeight: '800', color: "#001F3F", marginBottom: 10, textAlign: 'center'},
+    successText: { fontSize: 14, color: "#80b5d3", fontWeight: '600', textAlign: 'center', lineHeight: 20, marginTop: 2, marginBottom: 30 },
+    successAnimation: { width: 150, height: 150, marginBottom: 20 },
 });

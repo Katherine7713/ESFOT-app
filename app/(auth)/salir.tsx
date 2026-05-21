@@ -1,9 +1,15 @@
-import { AuthApi } from "@/src/auth/AuthApi";
+import { useSession } from "@/features/session/model/useSession";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 export default function Salir() {
+    const { signOut } = useSession();
+
     const handleLogout = async () => {
-        await AuthApi.logout();
+        try {
+            await signOut();
+        } catch (error) {
+            console.error("Error al cerrar sesión:", error);
+        }
     };
 
     return (
