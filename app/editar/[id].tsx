@@ -182,7 +182,7 @@ export default function Editar() {
                 end={[0, 1]}
                 style={{ flex: 1 }}
             >
-                <ScrollView backgroundColor="$background" flex={1}>
+                <ScrollView backgroundColor="transparent" flex={1}>
                     <XStack 
                         alignItems="center" 
                         gap="$2" 
@@ -197,7 +197,7 @@ export default function Editar() {
                             <Ionicons name="arrow-back" size={24} color="#222324" />
                         </TouchableOpacity>
 
-                        <Text style={[globalStyles.title, { marginTop: 35 }]}>
+                        <Text style={[globalStyles.title, { marginTop: 35, color: "#ffffff", textShadowColor: "#001c49", textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 15  }]}>
                             Editar Espacio
                         </Text>
                     </XStack>
